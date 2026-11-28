@@ -3034,9 +3034,23 @@ function importInvoiceCSV(event) {
       return null;
     };
 
+    // 精簡品牌名稱（去除公司全銜與冗長分店編號）
     const cleanStoreName = (raw) => {
       if (!raw) return '';
-      return raw.replace(/股份有限公司|有限公司/g, '').trim();
+      let s = raw.replace(/股份有限公司|有限公司/g, '').trim();
+      // 若包含「分公司」或「門市」，保留品牌主體（如「統一超商台北縣第八二八分公司」➔「統一超商」）
+      if (s.startsWith('統一超商')) return '統一超商';
+      if (s.startsWith('全家便利商店')) return '全家';
+      if (s.startsWith('萊爾富')) return '萊爾富';
+      if (s.startsWith('全聯實業') || s.startsWith('全聯')) return '全聯';
+      if (s.startsWith('家福') || s.startsWith('家樂福')) return '家樂福';
+      if (s.startsWith('好市多')) return '好市多';
+      if (s.startsWith('寶雅')) return '寶雅';
+      if (s.startsWith('屈臣氏')) return '屈臣氏';
+      if (s.startsWith('康是美')) return '康是美';
+      s = s.replace(/(台灣|台北|新北|桃園|台中|台南|高雄|縣|市).*?(分公司|門市|店|營業所)$/, '');
+      s = s.replace(/(實業|企業|國際|科技|百貨)$/, '');
+      return s.trim() || raw.trim();
     };
 
     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -3053,6 +3067,12 @@ function importInvoiceCSV(event) {
     const colStore = header.findIndex(h => h.includes('賣方名稱')) !== -1 ? header.findIndex(h => h.includes('賣方名稱')) : 7;
     const colFirstItem = header.findIndex(h => h.includes('品名')) !== -1 ? header.findIndex(h => h.includes('品名')) : 14;
 
+    // 精準偵測「數量」與「小計」相對於「品名」的欄位距離
+    const firstQtyIdx = header.findIndex((h, idx) => idx > colFirstItem && h.includes('數量'));
+    const firstSubIdx = header.findIndex((h, idx) => idx > colFirstItem && (h.includes('小計') || h.includes('金額')));
+    const qtyOffset = firstQtyIdx !== -1 ? (firstQtyIdx - colFirstItem) : 1;
+    const subOffset = firstSubIdx !== -1 ? (firstSubIdx - colFirstItem) : 3;
+
     const defaultAccount = (data.accountList || []).includes('他人支付') ? '他人支付' : ((data.accountList && data.accountList[0]) || '現金');
     let count = 0;
 
@@ -3066,41 +3086,50 @@ function importInvoiceCSV(event) {
       const date = normalizeDate(cols[colDate]);
       const invNum = cols[colInv] || '';
       const store = cleanStoreName(cols[colStore]);
-      const totalInvoiceAmt = Math.abs(parseFloat((cols[colTotalAmt] || '0').replace(/,/g, ''))) || 0;
+      const totalInvoiceAmt = parseFloat((cols[colTotalAmt] || '0').replace(/,/g, '')) || 0;
 
-      if (!date || totalInvoiceAmt <= 0) continue;
+      if (!date || totalInvoiceAmt === 0) continue;
 
-      // 從 O 欄（colFirstItem）開始往右每 4 欄掃描多品項：[品名, 數量, 單價, 小計]
+      // 從 O 欄（colFirstItem）開始往右每 4 欄掃描多品項
       const extractedItems = [];
       for (let k = colFirstItem; k < cols.length; k += 4) {
         const itemName = (cols[k] || '').trim();
         if (!itemName) continue;
 
-        const qty = parseFloat((cols[k + 1] || '1').replace(/,/g, '')) || 1;
+        const rawQty = parseFloat((cols[k + qtyOffset] || '1').replace(/,/g, ''));
+        const qty = (!isNaN(rawQty) && rawQty > 0) ? rawQty : 1;
 
-        let itemAmt = 0;
-        for (let offset = 3; offset >= 1; offset--) {
-          const val = parseFloat((cols[k + offset] || '').replace(/,/g, ''));
-          if (!isNaN(val) && val > 0) {
-            itemAmt = Math.abs(val);
-            break;
+        // 保留原始正負號（CSV 中正常消費為正數，折扣折讓為負數）
+        let rawItemAmt = parseFloat((cols[k + subOffset] || '').replace(/,/g, ''));
+        if (isNaN(rawItemAmt) || rawItemAmt === 0) {
+          for (let offset = 3; offset >= 1; offset--) {
+            if (offset === qtyOffset) continue;
+            const val = parseFloat((cols[k + offset] || '').replace(/,/g, ''));
+            if (!isNaN(val) && val !== 0) {
+              rawItemAmt = val;
+              break;
+            }
           }
         }
-        extractedItems.push({ name: itemName, qty, amount: itemAmt });
+        extractedItems.push({ name: itemName, qty, rawAmount: isNaN(rawItemAmt) ? 0 : rawItemAmt });
       }
 
       if (extractedItems.length > 0) {
         for (let item of extractedItems) {
-          const amt = item.amount > 0 ? item.amount : (extractedItems.length === 1 ? totalInvoiceAmt : 0);
-          if (amt <= 0) continue;
+          const rawAmt = item.rawAmount !== 0 ? item.rawAmount : (extractedItems.length === 1 ? totalInvoiceAmt : 0);
+          if (rawAmt === 0) continue;
 
-          const title = item.qty > 1 ? `${item.name} × ${item.qty}` : item.name;
+          // 記帳金額轉換：原CSV正數（一般消費）轉為負數支出；原CSV負數（折扣折讓）轉為正數折抵
+          const txAmount = -rawAmt;
+          const isDiscount = txAmount > 0 || item.name.includes('折扣') || item.name.includes('折讓');
+          const title = (item.qty > 1 && !isDiscount) ? `${item.name} × ${item.qty}` : item.name;
+
           data.transactions.push({
             id: uid(),
             date,
             name: title,
-            amount: -amt,
-            category: '雜',
+            amount: txAmount,
+            category: isDiscount ? '折' : '雜',
             account: defaultAccount,
             necessary: 'necessary',
             note: store,
@@ -3108,16 +3137,17 @@ function importInvoiceCSV(event) {
             projectId: '',
             receipt: ''
           });
-          data.accounts[defaultAccount] = (data.accounts[defaultAccount] || 0) - amt;
+          data.accounts[defaultAccount] = (data.accounts[defaultAccount] || 0) + txAmount;
           count++;
         }
       } else {
+        const txAmount = -totalInvoiceAmt;
         const title = store || invNum || '電子發票';
         data.transactions.push({
           id: uid(),
           date,
           name: title,
-          amount: -totalInvoiceAmt,
+          amount: txAmount,
           category: '雜',
           account: defaultAccount,
           necessary: 'necessary',
@@ -3126,7 +3156,7 @@ function importInvoiceCSV(event) {
           projectId: '',
           receipt: ''
         });
-        data.accounts[defaultAccount] = (data.accounts[defaultAccount] || 0) - totalInvoiceAmt;
+        data.accounts[defaultAccount] = (data.accounts[defaultAccount] || 0) + txAmount;
         count++;
       }
     }
@@ -3134,7 +3164,7 @@ function importInvoiceCSV(event) {
     saveData();
     renderTransactions();
     renderDashboard();
-    alert(`🎉 成功匯入 ${count} 筆發票消費明細（預設帳戶：${defaultAccount}）！`);
+    alert(`🎉 成功匯入 ${count} 筆發票消費明細！`);
   };
   reader.readAsArrayBuffer(file);
   event.target.value = '';
