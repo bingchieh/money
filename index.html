@@ -890,12 +890,12 @@
       <div class="card p-5">
         <div class="grid grid-cols-2 gap-3 max-w-md mx-auto">
           <label class="btn btn-secondary text-xs h-11 w-full cursor-pointer flex items-center justify-center m-0">
-            匯入發票 (CSV)
-            <input type="file" accept=".csv" class="hidden" onchange="importInvoiceCSV(event)" />
-          </label>
-          <label class="btn btn-secondary text-xs h-11 w-full cursor-pointer flex items-center justify-center m-0">
             匯入資料 (JSON)
             <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+          </label>
+          <label class="btn btn-secondary text-xs h-11 w-full cursor-pointer flex items-center justify-center m-0">
+            匯入發票 (CSV)
+            <input type="file" accept=".csv" class="hidden" onchange="importInvoiceCSV(event)" />
           </label>
           <button onclick="exportData()" class="btn btn-secondary text-xs h-11 w-full flex items-center justify-center m-0">
             匯出資料 (JSON)
@@ -905,8 +905,6 @@
           </button>
         </div>
       </div>
-    </section>
-  </div>
 
   <!-- 貼底導覽列 -->
   <nav class="bottom-bar">

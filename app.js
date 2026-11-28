@@ -3034,11 +3034,9 @@ function importInvoiceCSV(event) {
       return null;
     };
 
-    // 精簡品牌名稱（去除公司全銜與冗長分店編號）
     const cleanStoreName = (raw) => {
       if (!raw) return '';
       let s = raw.replace(/股份有限公司|有限公司/g, '').trim();
-      // 若包含「分公司」或「門市」，保留品牌主體（如「統一超商台北縣第八二八分公司」➔「統一超商」）
       if (s.startsWith('統一超商')) return '統一超商';
       if (s.startsWith('全家便利商店')) return '全家';
       if (s.startsWith('萊爾富')) return '萊爾富';
@@ -3067,11 +3065,17 @@ function importInvoiceCSV(event) {
     const colStore = header.findIndex(h => h.includes('賣方名稱')) !== -1 ? header.findIndex(h => h.includes('賣方名稱')) : 7;
     const colFirstItem = header.findIndex(h => h.includes('品名')) !== -1 ? header.findIndex(h => h.includes('品名')) : 14;
 
-    // 精準偵測「數量」與「小計」相對於「品名」的欄位距離
-    const firstQtyIdx = header.findIndex((h, idx) => idx > colFirstItem && h.includes('數量'));
-    const firstSubIdx = header.findIndex((h, idx) => idx > colFirstItem && (h.includes('小計') || h.includes('金額')));
-    const qtyOffset = firstQtyIdx !== -1 ? (firstQtyIdx - colFirstItem) : 1;
-    const subOffset = firstSubIdx !== -1 ? (firstSubIdx - colFirstItem) : 3;
+    // 偵測第一組品名後面的「數量」與「小計/金額」位置，以及每組品項佔幾欄（步長 stride，通常為 4 或 5）
+    const secondItemIdx = header.findIndex((h, idx) => idx > colFirstItem && h.includes('品名'));
+    const stride = secondItemIdx !== -1 ? (secondItemIdx - colFirstItem) : 4;
+
+    let qtyOffset = -1;
+    let subOffset = -1;
+    for (let offset = 1; offset < stride; offset++) {
+      const h = header[colFirstItem + offset] || '';
+      if (h.includes('數量')) qtyOffset = offset;
+      if (h.includes('小計') || h.includes('金額')) subOffset = offset;
+    }
 
     const defaultAccount = (data.accountList || []).includes('他人支付') ? '他人支付' : ((data.accountList && data.accountList[0]) || '現金');
     let count = 0;
@@ -3090,19 +3094,18 @@ function importInvoiceCSV(event) {
 
       if (!date || totalInvoiceAmt === 0) continue;
 
-      // 從 O 欄（colFirstItem）開始往右每 4 欄掃描多品項
       const extractedItems = [];
-      for (let k = colFirstItem; k < cols.length; k += 4) {
+      for (let k = colFirstItem; k < cols.length; k += stride) {
         const itemName = (cols[k] || '').trim();
         if (!itemName) continue;
 
-        const rawQty = parseFloat((cols[k + qtyOffset] || '1').replace(/,/g, ''));
-        const qty = (!isNaN(rawQty) && rawQty > 0) ? rawQty : 1;
-
-        // 保留原始正負號（CSV 中正常消費為正數，折扣折讓為負數）
-        let rawItemAmt = parseFloat((cols[k + subOffset] || '').replace(/,/g, ''));
+        // 1. 抓小計金額（優先用表頭對準的 subOffset，否則取該組最後一個有效非零數字）
+        let rawItemAmt = NaN;
+        if (subOffset !== -1) {
+          rawItemAmt = parseFloat((cols[k + subOffset] || '').replace(/,/g, ''));
+        }
         if (isNaN(rawItemAmt) || rawItemAmt === 0) {
-          for (let offset = 3; offset >= 1; offset--) {
+          for (let offset = stride - 1; offset >= 1; offset--) {
             if (offset === qtyOffset) continue;
             const val = parseFloat((cols[k + offset] || '').replace(/,/g, ''));
             if (!isNaN(val) && val !== 0) {
@@ -3111,6 +3114,22 @@ function importInvoiceCSV(event) {
             }
           }
         }
+
+        // 2. 抓數量（優先用表頭對準的 qtyOffset；若無表頭則自動尋找 k+1 ~ k+stride-1 裡與小計不同的正整數/小數）
+        let qty = 1;
+        if (qtyOffset !== -1) {
+          const parsedQty = parseFloat((cols[k + qtyOffset] || '1').replace(/,/g, ''));
+          if (!isNaN(parsedQty) && parsedQty > 0) qty = parsedQty;
+        } else {
+          for (let offset = 1; offset < stride; offset++) {
+            const val = parseFloat((cols[k + offset] || '').replace(/,/g, ''));
+            if (!isNaN(val) && val > 1 && val !== Math.abs(rawItemAmt)) {
+              qty = val;
+              break;
+            }
+          }
+        }
+
         extractedItems.push({ name: itemName, qty, rawAmount: isNaN(rawItemAmt) ? 0 : rawItemAmt });
       }
 
@@ -3119,7 +3138,6 @@ function importInvoiceCSV(event) {
           const rawAmt = item.rawAmount !== 0 ? item.rawAmount : (extractedItems.length === 1 ? totalInvoiceAmt : 0);
           if (rawAmt === 0) continue;
 
-          // 記帳金額轉換：原CSV正數（一般消費）轉為負數支出；原CSV負數（折扣折讓）轉為正數折抵
           const txAmount = -rawAmt;
           const isDiscount = txAmount > 0 || item.name.includes('折扣') || item.name.includes('折讓');
           const title = (item.qty > 1 && !isDiscount) ? `${item.name} × ${item.qty}` : item.name;
@@ -3164,6 +3182,9 @@ function importInvoiceCSV(event) {
     saveData();
     renderTransactions();
     renderDashboard();
+    if (document.getElementById('tab-charts')?.classList.contains('active')) {
+      renderCharts();
+    }
     alert(`🎉 成功匯入 ${count} 筆發票消費明細！`);
   };
   reader.readAsArrayBuffer(file);
