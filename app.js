@@ -3034,6 +3034,11 @@ function importInvoiceCSV(event) {
       return null;
     };
 
+    const cleanStoreName = (raw) => {
+      if (!raw) return '';
+      return raw.replace(/股份有限公司|有限公司/g, '').trim();
+    };
+
     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     if (lines.length < 2) {
       alert('檔案內容為空');
@@ -3048,6 +3053,7 @@ function importInvoiceCSV(event) {
     const colStore = header.findIndex(h => h.includes('賣方名稱')) !== -1 ? header.findIndex(h => h.includes('賣方名稱')) : 7;
     const colFirstItem = header.findIndex(h => h.includes('品名')) !== -1 ? header.findIndex(h => h.includes('品名')) : 14;
 
+    const defaultAccount = (data.accountList || []).includes('他人支付') ? '他人支付' : ((data.accountList && data.accountList[0]) || '現金');
     let count = 0;
 
     for (let i = 1; i < lines.length; i++) {
@@ -3059,7 +3065,7 @@ function importInvoiceCSV(event) {
 
       const date = normalizeDate(cols[colDate]);
       const invNum = cols[colInv] || '';
-      const store = cols[colStore] || '';
+      const store = cleanStoreName(cols[colStore]);
       const totalInvoiceAmt = Math.abs(parseFloat((cols[colTotalAmt] || '0').replace(/,/g, ''))) || 0;
 
       if (!date || totalInvoiceAmt <= 0) continue;
@@ -3070,7 +3076,8 @@ function importInvoiceCSV(event) {
         const itemName = (cols[k] || '').trim();
         if (!itemName) continue;
 
-        // 抓取該組品項對應的小計（通常在 k+3，若無則抓 k+2 單價或該組最後一個有效數字）
+        const qty = parseFloat((cols[k + 1] || '1').replace(/,/g, '')) || 1;
+
         let itemAmt = 0;
         for (let offset = 3; offset >= 1; offset--) {
           const val = parseFloat((cols[k + offset] || '').replace(/,/g, ''));
@@ -3079,7 +3086,7 @@ function importInvoiceCSV(event) {
             break;
           }
         }
-        extractedItems.push({ name: itemName, amount: itemAmt });
+        extractedItems.push({ name: itemName, qty, amount: itemAmt });
       }
 
       if (extractedItems.length > 0) {
@@ -3087,25 +3094,24 @@ function importInvoiceCSV(event) {
           const amt = item.amount > 0 ? item.amount : (extractedItems.length === 1 ? totalInvoiceAmt : 0);
           if (amt <= 0) continue;
 
-          const title = store ? `${store} - ${item.name}` : item.name;
+          const title = item.qty > 1 ? `${item.name} × ${item.qty}` : item.name;
           data.transactions.push({
             id: uid(),
             date,
             name: title,
             amount: -amt,
             category: '雜',
-            account: '現金',
+            account: defaultAccount,
             necessary: 'necessary',
-            note: invNum ? `發票 ${invNum}` : '財政部發票匯入',
+            note: store,
             envelopeId: '',
             projectId: '',
             receipt: ''
           });
-          data.accounts['現金'] = (data.accounts['現金'] || 0) - amt;
+          data.accounts[defaultAccount] = (data.accounts[defaultAccount] || 0) - amt;
           count++;
         }
       } else {
-        // 無明細品名時，直接以賣方名稱與發票總金額入帳
         const title = store || invNum || '電子發票';
         data.transactions.push({
           id: uid(),
@@ -3113,14 +3119,14 @@ function importInvoiceCSV(event) {
           name: title,
           amount: -totalInvoiceAmt,
           category: '雜',
-          account: '現金',
+          account: defaultAccount,
           necessary: 'necessary',
-          note: invNum ? `發票 ${invNum}` : '財政部發票匯入',
+          note: '',
           envelopeId: '',
           projectId: '',
           receipt: ''
         });
-        data.accounts['現金'] = (data.accounts['現金'] || 0) - totalInvoiceAmt;
+        data.accounts[defaultAccount] = (data.accounts[defaultAccount] || 0) - totalInvoiceAmt;
         count++;
       }
     }
@@ -3128,7 +3134,7 @@ function importInvoiceCSV(event) {
     saveData();
     renderTransactions();
     renderDashboard();
-    alert(`🎉 成功匯入 ${count} 筆發票消費明細！`);
+    alert(`🎉 成功匯入 ${count} 筆發票消費明細（預設帳戶：${defaultAccount}）！`);
   };
   reader.readAsArrayBuffer(file);
   event.target.value = '';
