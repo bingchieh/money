@@ -407,7 +407,6 @@ function onCategoryChange() {
   }
 }
 
-// 台灣電子發票 QR Code 解析
 function parseTaiwanInvoiceQR(text) {
   if (!text || text.length < 29) return null;
   const invoiceNum = text.slice(0, 10);
@@ -475,7 +474,6 @@ function stopScanner() {
   }
 }
 
-// 取得外幣持有成本均價（真實換匯平均匯率，若無則取即時匯率）
 function getFxAvgCostRate(cur) {
   if (!cur || cur === 'TWD') return 1;
   const twdSpent = (data.fxExchanges || []).filter(x => x.toCur === cur && x.fromCur === 'TWD').reduce((s, x) => s + x.fromAmt, 0);
@@ -484,7 +482,6 @@ function getFxAvgCostRate(cur) {
   return getCurrencyRate(cur);
 }
 
-// 根據帳戶名稱辨識幣別
 function detectAccountCurrency(accName) {
   if (!accName) return 'TWD';
   for (let c of FX_CURRENCIES) {
@@ -495,7 +492,6 @@ function detectAccountCurrency(accName) {
   return 'TWD';
 }
 
-// 換匯計算與歷史記錄
 function calcFxRatePreview() {
   const fromAmt = parseFloat(document.getElementById('fxFromAmount').value) || 0;
   const toAmt = parseFloat(document.getElementById('fxToAmount').value) || 0;
@@ -737,7 +733,6 @@ async function refreshAllAssets() {
   }, 750);
 }
 
-// 交易流水帳篩選
 function setStxFilterRange(range) {
   const btnMonth = document.getElementById('stxRange_month');
   const btnAll = document.getElementById('stxRange_all');
@@ -869,7 +864,6 @@ function renderStockTransactions() {
   }
 }
 
-// 固定收支
 function setFixedSign(sign) {
   currentFixedSign = sign;
   document.getElementById('fixedSign_exp').classList.toggle('active', sign === 'exp');
@@ -938,7 +932,6 @@ function applyFixed(id) {
   alert('已計入本月帳務');
 }
 
-// 特殊專案
 function openProjectTxModal(projId) {
   const proj = data.projects.find(p => p.id === projId);
   if (!proj) return;
@@ -1047,7 +1040,6 @@ function downloadReceiptImage() {
   a.click();
 }
 
-// 工作類別自訂管理
 function openFreelanceCatModal() {
   renderFreelanceCatList();
   openModal('freelanceCatModal');
@@ -1251,7 +1243,6 @@ function deleteFreelance(id) {
   renderFixedSection();
 }
 
-// 專案總頁籤（接案 ➔ 固定 ➔ 特殊專案 ➔ 數位信封）
 function renderFixedSection() {
   if (!data.sectionsOpen) data.sectionsOpen = { fixed: true, envelopes: true, project: true, freelance: true };
 
@@ -1950,7 +1941,6 @@ function renderTransactions() {
   const arrowEl = document.getElementById('txSortArrow');
   if (arrowEl) arrowEl.textContent = data.txDateSortAsc ? '▲' : '▼';
 
-  // 小計計算：若未開啟「含投資」，則排除分類為 '投' 的買入支出
   const subtotalList = data.txSubtotalIncludeInvest
     ? list
     : list.filter(t => t.category !== '投');
@@ -2083,7 +2073,6 @@ function getCurrencyRate(cur, customRate) {
   return (data.fxRates && data.fxRates[cur]) || DEFAULT_DATA.fxRates[cur] || 1;
 }
 
-// 投資波段結算與成本隔離
 function computePortfolioFromTransactions() {
   const stocks = {};
   const funds = {};
@@ -2266,7 +2255,6 @@ function setFundsViewMode(mode) {
   renderInvestments();
 }
 
-// 投資清單與殖利率換算（支援卡片／表格切換）
 function renderInvestments() {
   const computed = computePortfolioFromTransactions();
   const stocks = Object.values(computed.stocks);
@@ -2281,14 +2269,12 @@ function renderInvestments() {
   const fundChk = document.getElementById('showClosedFundsCheck');
   if (fundChk) data.showClosedFunds = fundChk.checked;
 
-  // 股票視圖同步
   const sIsCard = (data.stocksViewMode || 'table') === 'card';
   document.getElementById('stocksView_card')?.classList.toggle('active', sIsCard);
   document.getElementById('stocksView_table')?.classList.toggle('active', !sIsCard);
   document.getElementById('stocksCardView')?.classList.toggle('hidden', !sIsCard);
   document.getElementById('stocksTableView')?.classList.toggle('hidden', sIsCard);
 
-  // 股票排序
   const sOrder = data.stocksSortOrder || 'custom';
   let sortedStocks = [...stocks];
   if (sOrder === 'name_asc') sortedStocks.sort((a, b) => a.symbol.localeCompare(b.symbol));
@@ -2384,14 +2370,12 @@ function renderInvestments() {
 
   document.getElementById('stocksTotalValue').textContent = formatMoney(totalStockMv);
 
-  // 基金視圖同步
   const fIsCard = (data.fundsViewMode || 'table') === 'card';
   document.getElementById('fundsView_card')?.classList.toggle('active', fIsCard);
   document.getElementById('fundsView_table')?.classList.toggle('active', !fIsCard);
   document.getElementById('fundsCardView')?.classList.toggle('hidden', !fIsCard);
   document.getElementById('fundsTableView')?.classList.toggle('hidden', fIsCard);
 
-  // 基金排序
   const fOrder = data.fundsSortOrder || 'custom';
   let sortedFunds = [...funds];
   if (fOrder === 'name_asc') sortedFunds.sort((a, b) => a.name.localeCompare(b.name));
@@ -2516,7 +2500,6 @@ function toggleShowClosedFunds(checked) {
   renderInvestments();
 }
 
-// 標的設定彈窗：改為一般人直覺（🔒 鎖定系統計算 / 🔓 手動輸入）
 function setHoldingOverrideMode(isManual) {
   document.getElementById('overrideBtn_auto').classList.toggle('active', !isManual);
   document.getElementById('overrideBtn_manual').classList.toggle('active', isManual);
@@ -2624,7 +2607,6 @@ function saveHoldingEdit() {
   renderDashboard();
 }
 
-// 投資交易計算（支援外幣現金自動依持有均價換算台幣成本）
 function onAssetTypeChange() {
   document.getElementById('stxTax').value = '0';
   calcStockInputs();
@@ -2783,7 +2765,6 @@ function saveStockTxEdit() {
   const t = data.stockTransactions.find(x => x.id === id);
   if (!t) return;
 
-  // 回滾舊紀錄對餘額影響
   const oldCur = t.accCur || detectAccountCurrency(t.account);
   const oldOrigNet = t.origNet !== undefined ? t.origNet : t.total;
   if (oldCur !== 'TWD' && data.fxCash && data.fxCash[oldCur] !== undefined) {
@@ -2885,7 +2866,6 @@ function deleteStockTransaction(id) {
   renderTransactions();
 }
 
-// 帳戶排序與外幣管理
 function openAccountEditModal() {
   const container = document.getElementById('accountEditFields');
   container.innerHTML = (data.accountList || DEFAULT_ACCOUNTS).map((name, idx) => `
@@ -2996,6 +2976,7 @@ function saveAccounts() {
   renderDashboard();
 }
 
+// 財政部電子發票大平台 CSV 匯入（A~O 欄多品項橫向展開、數量標註、折扣轉正、店名放備註、預設他人支付）
 function importInvoiceCSV(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -3065,7 +3046,6 @@ function importInvoiceCSV(event) {
     const colStore = header.findIndex(h => h.includes('賣方名稱')) !== -1 ? header.findIndex(h => h.includes('賣方名稱')) : 7;
     const colFirstItem = header.findIndex(h => h.includes('品名')) !== -1 ? header.findIndex(h => h.includes('品名')) : 14;
 
-    // 偵測第一組品名後面的「數量」與「小計/金額」位置，以及每組品項佔幾欄（步長 stride，通常為 4 或 5）
     const secondItemIdx = header.findIndex((h, idx) => idx > colFirstItem && h.includes('品名'));
     const stride = secondItemIdx !== -1 ? (secondItemIdx - colFirstItem) : 4;
 
@@ -3099,7 +3079,6 @@ function importInvoiceCSV(event) {
         const itemName = (cols[k] || '').trim();
         if (!itemName) continue;
 
-        // 1. 抓小計金額（優先用表頭對準的 subOffset，否則取該組最後一個有效非零數字）
         let rawItemAmt = NaN;
         if (subOffset !== -1) {
           rawItemAmt = parseFloat((cols[k + subOffset] || '').replace(/,/g, ''));
@@ -3115,7 +3094,6 @@ function importInvoiceCSV(event) {
           }
         }
 
-        // 2. 抓數量（優先用表頭對準的 qtyOffset；若無表頭則自動尋找 k+1 ~ k+stride-1 裡與小計不同的正整數/小數）
         let qty = 1;
         if (qtyOffset !== -1) {
           const parsedQty = parseFloat((cols[k + qtyOffset] || '1').replace(/,/g, ''));
@@ -3182,14 +3160,53 @@ function importInvoiceCSV(event) {
     saveData();
     renderTransactions();
     renderDashboard();
-    if (document.getElementById('tab-charts')?.classList.contains('active')) {
-      renderCharts();
-    }
-    alert(`🎉 成功匯入 ${count} 筆發票消費明細！`);
+    alert(`🎉 成功匯入 ${count} 筆發票消費明細${defaultAccount}）！`);
   };
   reader.readAsArrayBuffer(file);
   event.target.value = '';
 }
+
+async function updateFxRates() {
+  try {
+    const res = await fetch('https://open.er-api.com/v6/latest/USD');
+    const json = await res.json();
+    if (json && json.rates && json.rates.TWD) {
+      const usdToTwd = json.rates.TWD;
+      if (!data.fxRates) data.fxRates = {};
+      data.fxRates.USD = usdToTwd;
+      ['JPY', 'CNY', 'KRW', 'EUR', 'GBP'].forEach(c => {
+        if (json.rates[c]) data.fxRates[c] = usdToTwd / json.rates[c];
+      });
+      saveData();
+      renderFxPage();
+      renderDashboard();
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+async function updateStockPrices() {
+  const computed = computePortfolioFromTransactions();
+  const symbols = Object.keys(computed.stocks);
+  if (!symbols.length) return true;
+
+  for (let sym of symbols) {
+    try {
+      const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${sym}.TW`;
+      const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
+      const res = await fetch(proxyUrl);
+      const json = await res.json();
+      const curPrice = json?.chart?.result?.[0]?.meta?.regularMarketPrice;
+      if (curPrice) { data.stockPrices[sym] = curPrice; }
+    } catch (err) {}
+  }
+  saveData();
+  renderInvestments();
+  renderDashboard();
+  return true;
+}
+
 function promptDividendGoal() {
   const cur = data.dividendGoal || 10000;
   const input = prompt('請輸入每月預估股息目標金額：', cur);
