@@ -348,7 +348,7 @@
               <option value="name_asc">名稱 (A ➔ Z)</option>
               <option value="name_desc">名稱 (Z ➔ A)</option>
               <option value="mv_desc">市值 (高 ➔ 低)</option>
-              <option value="shares_desc">股數 (多 ➔ 少)</option>
+              <option value="shares_desc">股數 (多 ➔少)</option>
               <option value="recent_tx">最近交易 (新 ➔ 舊)</option>
             </select>
           </div>
@@ -841,7 +841,7 @@
       </div>
     </section>
 
-    <!-- 報表（純 3 色灰階無冗餘按鈕） -->
+    <!-- 報表 -->
     <section id="tab-charts" class="tab-content space-y-6">
       <div class="card p-5 space-y-6">
         <div class="flex items-center justify-between flex-wrap gap-2">
@@ -886,7 +886,7 @@
         </div>
       </div>
 
-      <!-- 匯入 / 匯出 4 顆輕量按鈕 -->
+      <!-- 匯入 / 匯出 4 顆輕量按鈕（已對調「匯入資料」與「匯入發票」） -->
       <div class="card p-5">
         <div class="grid grid-cols-2 gap-3 max-w-md mx-auto">
           <label class="btn btn-secondary text-xs h-11 w-full cursor-pointer flex items-center justify-center m-0">
@@ -905,6 +905,8 @@
           </button>
         </div>
       </div>
+    </section>
+  </div>
 
   <!-- 貼底導覽列 -->
   <nav class="bottom-bar">
@@ -1315,7 +1317,7 @@
     </div>
   </div>
 
-  <!-- 投資標的編輯（鎖頭邏輯改回一般人直覺：🔒 鎖定系統計算 / 🔓 手動輸入） -->
+  <!-- 投資標的編輯 -->
   <div id="holdingEditModal" class="modal-overlay hidden">
     <div class="modal">
       <h3 class="text-base bold mb-4">編輯標的設定</h3>
@@ -1472,6 +1474,6 @@
     </div>
   </div>
 
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20261128"></script>
 </body>
 </html>
