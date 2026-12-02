@@ -370,25 +370,31 @@ function populateAllAccountSelects() {
 }
 
 function populateProjectSelect() {
-  const sel = document.getElementById('txProject');
-  if (!sel) return;
-  const cur = sel.value;
-  sel.innerHTML = '<option value="">日常消費（無專案）</option>';
-  (data.projects || []).filter(p => p.status !== 'archived').forEach(p => {
-    sel.innerHTML += `<option value="${p.id}">${p.name}</option>`;
+  ['txProject', 'editTxProject'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">日常消費（無專案）</option>';
+    (data.projects || []).forEach(p => {
+      if (id === 'txProject' && p.status === 'archived') return;
+      const suffix = p.status === 'archived' ? '（已結束）' : '';
+      sel.innerHTML += `<option value="${p.id}">${p.name}${suffix}</option>`;
+    });
+    sel.value = cur;
   });
-  sel.value = cur;
 }
 
 function populateEnvelopeSelect() {
-  const sel = document.getElementById('txEnvelope');
-  if (!sel) return;
-  const cur = sel.value;
-  sel.innerHTML = '<option value="">不指定</option>';
-  (data.envelopes || []).forEach(e => {
-    sel.innerHTML += `<option value="${e.id}">${e.name}</option>`;
+  ['txEnvelope', 'editTxEnvelope'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">不指定</option>';
+    (data.envelopes || []).forEach(e => {
+      sel.innerHTML += `<option value="${e.id}">${e.name}</option>`;
+    });
+    sel.value = cur;
   });
-  sel.value = cur;
 }
 
 function populateFreelanceCategorySelect() {
@@ -1807,12 +1813,18 @@ async function addTransaction() {
 function openTxEditModal(id) {
   const tx = data.transactions.find(t => t.id === id);
   if (!tx) return;
+  populateAllAccountSelects();
+  populateProjectSelect();
+  populateEnvelopeSelect();
+
   document.getElementById('editTxId').value = tx.id;
   document.getElementById('editTxDate').value = tx.date;
   document.getElementById('editTxName').value = tx.name;
   document.getElementById('editTxAmount').value = tx.amount;
   document.getElementById('editTxCategory').value = tx.category;
   document.getElementById('editTxAccount').value = tx.account;
+  document.getElementById('editTxProject').value = tx.projectId || '';
+  document.getElementById('editTxEnvelope').value = tx.envelopeId || '';
   document.getElementById('editTxNecessary').value = tx.necessary || 'necessary';
   document.getElementById('editTxNote').value = tx.note || '';
   document.getElementById('editTxReceiptFileName').textContent = tx.receipt ? '已保存原照片 (可選擇替換)' : '未選擇任何檔案';
@@ -1829,6 +1841,8 @@ async function saveTxEdit() {
   const newAmt = parseAmount(document.getElementById('editTxAmount').value);
   const newCat = document.getElementById('editTxCategory').value;
   const newAcc = document.getElementById('editTxAccount').value;
+  const newProj = document.getElementById('editTxProject').value;
+  const newEnv = document.getElementById('editTxEnvelope').value;
   const newNec = document.getElementById('editTxNecessary').value;
   const newNote = document.getElementById('editTxNote').value.trim();
   const fileInput = document.getElementById('editTxReceiptInput');
@@ -1847,6 +1861,8 @@ async function saveTxEdit() {
   tx.amount = newAmt;
   tx.category = newCat;
   tx.account = newAcc;
+  tx.projectId = newProj;
+  tx.envelopeId = newEnv;
   tx.necessary = newNec;
   tx.note = newNote;
 
@@ -1855,6 +1871,7 @@ async function saveTxEdit() {
   renderTransactions();
   renderDashboard();
   renderFixedSection();
+  renderEnvelopes();
 }
 
 function setTxSubtotalMode(includeInvest) {
@@ -2976,7 +2993,7 @@ function saveAccounts() {
   renderDashboard();
 }
 
-// 財政部電子發票大平台 CSV 匯入（A~O 欄多品項橫向展開、數量標註、折扣轉正、店名放備註、預設他人支付）
+// 財政部電子發票大平台 CSV 匯入（A~O 欄多品項橫向展開、精準偵測數量欄標註 × 數量、折扣轉正、店名放備註、預設他人支付）
 function importInvoiceCSV(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -3050,11 +3067,13 @@ function importInvoiceCSV(event) {
     const stride = secondItemIdx !== -1 ? (secondItemIdx - colFirstItem) : 4;
 
     let qtyOffset = -1;
+    let priceOffset = -1;
     let subOffset = -1;
     for (let offset = 1; offset < stride; offset++) {
-      const h = header[colFirstItem + offset] || '';
-      if (h.includes('數量')) qtyOffset = offset;
-      if (h.includes('小計') || h.includes('金額')) subOffset = offset;
+      const h = (header[colFirstItem + offset] || '').replace(/\s+/g, '');
+      if (h.includes('數量') || h === '數量') qtyOffset = offset;
+      else if (h.includes('單價') || h === '單價') priceOffset = offset;
+      else if (h.includes('小計') || h.includes('金額') || h.includes('總價')) subOffset = offset;
     }
 
     const defaultAccount = (data.accountList || []).includes('他人支付') ? '他人支付' : ((data.accountList && data.accountList[0]) || '現金');
@@ -3085,7 +3104,7 @@ function importInvoiceCSV(event) {
         }
         if (isNaN(rawItemAmt) || rawItemAmt === 0) {
           for (let offset = stride - 1; offset >= 1; offset--) {
-            if (offset === qtyOffset) continue;
+            if (offset === qtyOffset || offset === priceOffset) continue;
             const val = parseFloat((cols[k + offset] || '').replace(/,/g, ''));
             if (!isNaN(val) && val !== 0) {
               rawItemAmt = val;
@@ -3098,10 +3117,16 @@ function importInvoiceCSV(event) {
         if (qtyOffset !== -1) {
           const parsedQty = parseFloat((cols[k + qtyOffset] || '1').replace(/,/g, ''));
           if (!isNaN(parsedQty) && parsedQty > 0) qty = parsedQty;
+        } else if (priceOffset !== -1 && !isNaN(rawItemAmt)) {
+          const unitPrice = parseFloat((cols[k + priceOffset] || '0').replace(/,/g, ''));
+          if (unitPrice > 0 && Math.abs(rawItemAmt) > unitPrice) {
+            const calcQty = Math.round(Math.abs(rawItemAmt) / unitPrice);
+            if (calcQty > 1) qty = calcQty;
+          }
         } else {
           for (let offset = 1; offset < stride; offset++) {
             const val = parseFloat((cols[k + offset] || '').replace(/,/g, ''));
-            if (!isNaN(val) && val > 1 && val !== Math.abs(rawItemAmt)) {
+            if (!isNaN(val) && val > 1 && Number.isInteger(val) && val <= 99 && val !== Math.abs(rawItemAmt)) {
               qty = val;
               break;
             }
@@ -3118,7 +3143,8 @@ function importInvoiceCSV(event) {
 
           const txAmount = -rawAmt;
           const isDiscount = txAmount > 0 || item.name.includes('折扣') || item.name.includes('折讓');
-          const title = (item.qty > 1 && !isDiscount) ? `${item.name} × ${item.qty}` : item.name;
+          const alreadyHasQty = /[×xX*]\s*\d+$/.test(item.name);
+          const title = (item.qty > 1 && !isDiscount && !alreadyHasQty) ? `${item.name} × ${item.qty}` : item.name;
 
           data.transactions.push({
             id: uid(),
@@ -3160,7 +3186,7 @@ function importInvoiceCSV(event) {
     saveData();
     renderTransactions();
     renderDashboard();
-    alert(`🎉 成功匯入 ${count} 筆發票消費明細${defaultAccount}）！`);
+    alert(`🎉 成功匯入 ${count} 筆發票消費明細！`);
   };
   reader.readAsArrayBuffer(file);
   event.target.value = '';

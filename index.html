@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+html_content = """<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8" />
@@ -161,7 +161,7 @@
             <label class="text-xs font-bold" style="color:var(--text-muted)">日期</label>
             <div class="relative mt-1 flex items-center">
               <input type="text" id="txDateText" class="input tabular pr-10" onchange="syncDateFromText(this.value)" />
-              <input type="date" id="txDateNative" class="absolute right-2 opacity-0 w-8 h-8 cursor-pointer z-10" onchange="syncDateFromNative(this.value)" />
+              <input type="date" id="txDateNative" class="absolute inset-y-0 right-0 opacity-0 w-11 h-full cursor-pointer z-10" onclick="try{this.showPicker()}catch(e){}" onchange="syncDateFromNative(this.value)" />
               <div class="absolute right-3 pointer-events-none flex items-center justify-center" style="color:var(--text-muted)">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/>
@@ -886,7 +886,7 @@
         </div>
       </div>
 
-      <!-- 匯入 / 匯出 4 顆輕量按鈕（已對調「匯入資料」與「匯入發票」） -->
+      <!-- 匯入 / 匯出 4 顆輕量按鈕 -->
       <div class="card p-5">
         <div class="grid grid-cols-2 gap-3 max-w-md mx-auto">
           <label class="btn btn-secondary text-xs h-11 w-full cursor-pointer flex items-center justify-center m-0">
@@ -985,21 +985,33 @@
           <label class="font-bold" style="color:var(--text-muted)">金額（支出為負，如 -150）</label>
           <input type="text" id="editTxAmount" class="input mt-1 tabular" />
         </div>
-        <div>
-          <label class="font-bold" style="color:var(--text-muted)">分類</label>
-          <select id="editTxCategory" class="input mt-1">
-            <option value="食">食</option><option value="衣">衣</option><option value="住">住</option>
-            <option value="行">行</option><option value="育">育</option><option value="樂">樂</option>
-            <option value="醫">醫</option><option value="美">美</option><option value="稅">稅</option>
-            <option value="保">保</option><option value="禮">禮</option><option value="雜">雜</option>
-            <option value="轉帳/換匯">轉帳/換匯</option>
-            <option value="投">投</option><option value="息">息</option><option value="折">折</option>
-            <option value="收">收</option><option value="什一">什一</option>
-          </select>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="font-bold" style="color:var(--text-muted)">分類</label>
+            <select id="editTxCategory" class="input mt-1">
+              <option value="食">食</option><option value="衣">衣</option><option value="住">住</option>
+              <option value="行">行</option><option value="育">育</option><option value="樂">樂</option>
+              <option value="醫">醫</option><option value="美">美</option><option value="稅">稅</option>
+              <option value="保">保</option><option value="禮">禮</option><option value="雜">雜</option>
+              <option value="轉帳/換匯">轉帳/換匯</option>
+              <option value="投">投</option><option value="息">息</option><option value="折">折</option>
+              <option value="收">收</option><option value="什一">什一</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold" style="color:var(--text-muted)">帳戶</label>
+            <select id="editTxAccount" class="input mt-1"></select>
+          </div>
         </div>
-        <div>
-          <label class="font-bold" style="color:var(--text-muted)">帳戶</label>
-          <select id="editTxAccount" class="input mt-1"></select>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="font-bold" style="color:var(--text-muted)">所屬專案（選填）</label>
+            <select id="editTxProject" class="input mt-1"><option value="">日常消費（無專案）</option></select>
+          </div>
+          <div>
+            <label class="font-bold" style="color:var(--text-muted)">信封（選填）</label>
+            <select id="editTxEnvelope" class="input mt-1"><option value="">不指定</option></select>
+          </div>
         </div>
         <div>
           <label class="font-bold" style="color:var(--text-muted)">標籤</label>
@@ -1474,6 +1486,10 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261128"></script>
+  <script src="./app.js?v=20261203"></script>
 </body>
-</html>
+</html>"""
+
+with open("index.html", "w", encoding="utf-8") as f:
+    f.write(html_content)
+print("index.html generated successfully")
