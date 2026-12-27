@@ -436,6 +436,7 @@
               <span>🖼️</span> 匯入截圖 (AI)
               <input type="file" accept="image/*" class="hidden" onchange="importBrokerImageAI(event)" />
             </label>
+            <button onclick="resetGeminiApiKey()" class="btn text-xs px-3 py-1.5 rounded-xl">重設 Key</button>
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
@@ -901,7 +902,7 @@
         </div>
 
         <div>
-          <h2 class="bold text-base mb-3">分類</h2>
+          <h2 class="bold text-base mb-3 flex items-baseline gap-2">分類 <span class="text-xs font-semibold tabular" style="color:var(--text-muted)">總支出 <span id="chartTotalExpense">$0</span></span></h2>
           <div class="max-w-md mx-auto">
             <canvas id="categoryPieChart" height="240"></canvas>
             <div id="categoryTextLegend" class="chart-text-legend"></div>
