@@ -46,8 +46,8 @@ function updateStorageStatus() {
 
 const GRAY_PALETTE = ['#8C8C8C', '#595959', '#383838'];
 
-const DEFAULT_ACCOUNTS = ['中信', '國泰', '聯邦', '元大', '富邦莊敬', '富邦仁愛', '現金', '他人支付'];
-const DEFAULT_FREELANCE_CATS = ['演唱會攝影', '平面攝影', '動態錄影', '視訊執行', '剪輯後製', '社群', '其他'];
+const DEFAULT_ACCOUNTS = ['現金', '主要銀行', '薪轉銀行', '證券交割戶', '信用卡', '他人支付'];
+const DEFAULT_FREELANCE_CATS = ['設計', '攝影', '剪輯', '文案', '顧問', '其他'];
 const DEFAULT_CALC_PRESETS = [
   { id: 'c1', name: '什一奉獻', pct: 10 },
   { id: 'c2', name: '孝親費', pct: 10 },
@@ -1158,6 +1158,11 @@ function renderStockTransactions() {
 }
 
 /* ==================== 對帳單截圖 AI 匯入 ==================== */
+function resetGeminiApiKey() {
+  if (!confirm('確定要清除目前儲存的 Gemini API Key 嗎？\n下次點擊「匯入截圖 (AI)」時將重新詢問。')) return;
+  safeSetItem('pf_gemini_api_key', '');
+  alert('已清除 API Key！');
+}
 async function importBrokerImageAI(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -1221,7 +1226,7 @@ async function importBrokerImageAI(event) {
       return;
     }
 
-    const defaultAcc = document.getElementById('stxAccount')?.value || ((data.accountList || []).includes('國泰') ? '國泰' : data.accountList[0]);
+    const defaultAcc = document.getElementById('stxAccount')?.value || ((data.accountList || []).includes('證券交割戶') ? '證券交割戶' : data.accountList[0]);
     const defaultDate = document.getElementById('stxDate')?.value || todayStr();
     const preview = parsed.map((p, i) => `${i + 1}. [${p.date || defaultDate}] [${p.type}] ${p.symbol} ${p.shares}股 @${p.price} (手續費$${p.fee})`).join('\n');
     if (!confirm(`AI 辨識出 ${parsed.length} 筆交易（將入帳至「${defaultAcc}」）：\n\n${preview}\n\n是否確定匯入？`)) {
@@ -1492,7 +1497,7 @@ function openFreelanceModal(id = null) {
     }
   } else {
     document.getElementById('freelanceName').value = '';
-    document.getElementById('freelanceCategorySelect').value = '平面攝影';
+    document.getElementById('freelanceCategorySelect').value = (data.freelanceCategories && data.freelanceCategories[0]) || '其他';
     document.getElementById('freelanceExecDate').value = todayStr();
     document.getElementById('freelancePayDate').value = '';
     document.getElementById('freelanceAmount').value = '';
@@ -1868,7 +1873,9 @@ function renderCharts() {
   const sortedCatEntries = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
   const catLabels = sortedCatEntries.map(e => e[0]); const catValues = sortedCatEntries.map(e => e[1]);
   const catTotal = catValues.reduce((s, v) => s + v, 0) || 1;
-
+const rawCatSum = catValues.reduce((s, v) => s + v, 0);
+  const chartExpEl = document.getElementById('chartTotalExpense');
+  if (chartExpEl) chartExpEl.textContent = formatMoney(rawCatSum);
   const sortedAccEntries = Object.entries(accMap).sort((a, b) => b[1] - a[1]);
   const accLabels = sortedAccEntries.map(e => e[0]); const accValues = sortedAccEntries.map(e => e[1]);
   const accTotal = accValues.reduce((s, v) => s + v, 0) || 1;
@@ -2094,7 +2101,10 @@ function renderTransactions() {
   if (arrowEl) arrowEl.textContent = data.txDateSortAsc ? '▲' : '▼';
 
   const subtotalList = data.txSubtotalIncludeInvest ? list : list.filter(t => t.category !== '投');
-  document.getElementById('txSubtotal').textContent = formatMoney(subtotalList.reduce((s, t) => s + t.amount, 0));
+  const subTotal = subtotalList.reduce((s, t) => s + t.amount, 0);
+  const subInc = subtotalList.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0);
+  const subExp = subtotalList.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
+  document.getElementById('txSubtotal').innerHTML = `${formatMoney(subTotal)} <span class="text-xs font-semibold ml-1.5" style="color:var(--text-muted)">（支：${formatMoney(subExp)} <span class="opacity-40">|</span> 收：${formatMoney(subInc)}）</span>`;
 
   const isCard = data.txViewMode === 'card';
   document.getElementById('txTableView').classList.toggle('hidden', isCard);
